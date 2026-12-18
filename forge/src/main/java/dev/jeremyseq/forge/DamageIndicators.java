@@ -10,5 +10,6 @@ public final class DamageIndicators {
     public DamageIndicators(FMLJavaModLoadingContext context) {
         if (FMLEnvironment.dist == Dist.DEDICATED_SERVER) return;
         dev.jeremyseq.DamageIndicators.init();
+        ForgeClientEvents.registerConfigScreen(context);
     }
 }
