@@ -19,7 +19,7 @@ import java.awt.*;
 
 public class HealthBarRenderer {
 
-    public static void render(PoseStack poseStack) {
+    public static void render(PoseStack poseStack, float partialTick) {
         if (!DamageIndicatorsConfig.INSTANCE.enableHealthBars) {
             return;
         }
@@ -33,11 +33,11 @@ public class HealthBarRenderer {
         if (DamageIndicatorsConfig.INSTANCE.onlyShowTargetHealthBar) {
             if (mc.hitResult instanceof EntityHitResult entityHitResult) {
                 int id = entityHitResult.getEntity().getId();
-                renderHealthBar(poseStack, id, bufferSource);
+                renderHealthBar(poseStack, id, bufferSource, partialTick);
             }
         } else {
             for (int entityId : DamageHandler.lastHealthForOtherEntities.keySet()) {
-                renderHealthBar(poseStack, entityId, bufferSource);
+                renderHealthBar(poseStack, entityId, bufferSource, partialTick);
             }
         }
     }
@@ -52,7 +52,7 @@ public class HealthBarRenderer {
         }
     }
 
-    private static void renderHealthBar(PoseStack poseStack, int entityId, MultiBufferSource.BufferSource bufferSource) {
+    private static void renderHealthBar(PoseStack poseStack, int entityId, MultiBufferSource.BufferSource bufferSource, float partialTick) {
         assert Minecraft.getInstance().level != null;
         if (Minecraft.getInstance().options.hideGui) return;
         if (!DamageHandler.lastHealthForOtherEntities.containsKey(entityId)) {
@@ -65,22 +65,23 @@ public class HealthBarRenderer {
             return;
         }
 
-        float y = (float) (entity.getY()+entity.getBbHeight()+.4f);
+        Vec3 entityPos = entity.getPosition(partialTick);
+        float y = (float) (entityPos.y+entity.getBbHeight()+.4f);
 
         Minecraft mc = Minecraft.getInstance();
         EntityRenderDispatcher renderManager = mc.getEntityRenderDispatcher();
         Font fontRenderer = mc.font;
 
         assert mc.player != null;
-        if (!hasLineOfSight(mc.player, mc.player.level(), (float) entity.getX(),
-                y, (float) entity.getZ(), 20d)) {
+        if (!hasLineOfSight(mc.player, mc.player.level(), (float) entityPos.x,
+                y, (float) entityPos.z, 20d)) {
             return;
         }
 
         poseStack.pushPose();
 
         // Translate to the position of the damage text
-        poseStack.translate(entity.getX() - renderManager.camera.getPosition().x, y - renderManager.camera.getPosition().y, entity.getZ() - renderManager.camera.getPosition().z);
+        poseStack.translate(entityPos.x - renderManager.camera.getPosition().x, y - renderManager.camera.getPosition().y, entityPos.z - renderManager.camera.getPosition().z);
 
         if (isNametagShowing(Minecraft.getInstance(), entity))  {
             poseStack.translate(0, .3, 0);

@@ -25,7 +25,7 @@ public class FabricClientEvents {
         WorldRenderEvents.AFTER_TRANSLUCENT.register(context -> {
             Minecraft mc = Minecraft.getInstance();
             DamageTextRenderer.render(context.matrixStack(), mc.renderBuffers().bufferSource());
-            HealthBarRenderer.render(context.matrixStack());
+            HealthBarRenderer.render(context.matrixStack(), context.tickDelta());
         });
 
         HudRenderCallback.EVENT.register((guiGraphics, tickDelta) -> {
