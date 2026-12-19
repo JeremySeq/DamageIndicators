@@ -3,22 +3,37 @@ package dev.jeremyseq.config;
 import me.shedaniel.clothconfig2.api.ConfigBuilder;
 import me.shedaniel.clothconfig2.api.ConfigCategory;
 import me.shedaniel.clothconfig2.api.ConfigEntryBuilder;
+import me.shedaniel.clothconfig2.gui.ClothConfigScreen;
+import me.shedaniel.clothconfig2.gui.widget.SearchFieldEntry;
 import net.minecraft.client.gui.screens.Screen;
 import net.minecraft.network.chat.Component;
 
 public class ConfigScreen {
 
+    public static final String AD_URL = "https://ads.jeremyseq.dev/main.json";
+
+    private static void addBanner(ConfigCategory category) {
+        category.addEntry(new AdBannerEntry());
+    }
+
     public static Screen create(Screen parent) {
+        AdBanner.fetchIfNeeded(AD_URL);
         DamageIndicatorsConfig cfg = DamageIndicatorsConfig.INSTANCE;
 
-        ConfigBuilder builder = ConfigBuilder.create()
-                .setParentScreen(parent)
-                .setTitle(Component.literal("JeremySeq's Damage Indicators"));
+        ConfigBuilder builder = ConfigBuilder.create().setParentScreen(parent).setTitle(Component.literal("JeremySeq's Damage Indicators"));
         builder.setSavingRunnable(DamageIndicatorsConfig::save);
+
+        // remove cloth config search bar
+        builder.setAfterInitConsumer(screen -> {
+            if (screen instanceof ClothConfigScreen cloth) {
+                cloth.listWidget.children().removeIf(entry -> (Object) entry instanceof SearchFieldEntry);
+            }
+        });
 
         ConfigEntryBuilder eb = builder.entryBuilder();
 
         ConfigCategory directional = builder.getOrCreateCategory(Component.literal("Directional Indicator"));
+        addBanner(directional);
         directional.addEntry(eb.startBooleanToggle(Component.literal("Enable directional indicator"), cfg.enableDirectionalIndicator)
                 .setDefaultValue(true)
                 .setSaveConsumer(v -> cfg.enableDirectionalIndicator = v)
@@ -50,6 +65,7 @@ public class ConfigScreen {
                 .build());
 
         ConfigCategory hitmarker = builder.getOrCreateCategory(Component.literal("Hit Marker"));
+        addBanner(hitmarker);
         hitmarker.addEntry(eb.startBooleanToggle(Component.literal("Enable hit marker"), cfg.enableHitmarker)
                 .setDefaultValue(true)
                 .setSaveConsumer(v -> cfg.enableHitmarker = v)
@@ -88,12 +104,14 @@ public class ConfigScreen {
                 .build());
 
         ConfigCategory damageText = builder.getOrCreateCategory(Component.literal("Damage Text"));
+        addBanner(damageText);
         damageText.addEntry(eb.startBooleanToggle(Component.literal("Enable damage text"), cfg.enableDamageText)
                 .setDefaultValue(true)
                 .setSaveConsumer(v -> cfg.enableDamageText = v)
                 .build());
 
         ConfigCategory healthBar = builder.getOrCreateCategory(Component.literal("Health Bar"));
+        addBanner(healthBar);
         healthBar.addEntry(eb.startBooleanToggle(Component.literal("Enable health bar"), cfg.enableHealthBars)
                 .setDefaultValue(false)
                 .setSaveConsumer(v -> cfg.enableHealthBars = v)
@@ -104,6 +122,7 @@ public class ConfigScreen {
                 .build());
 
         ConfigCategory bloodOverlay = builder.getOrCreateCategory(Component.literal("Blood Overlay"));
+        addBanner(bloodOverlay);
         bloodOverlay.addEntry(eb.startBooleanToggle(Component.literal("Enable blood overlay"), cfg.enableBloodOverlay)
                 .setDefaultValue(false)
                 .setSaveConsumer(v -> cfg.enableBloodOverlay = v)
