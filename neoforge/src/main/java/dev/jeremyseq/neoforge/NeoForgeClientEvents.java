@@ -14,7 +14,7 @@ import net.neoforged.api.distmarker.Dist;
 import net.neoforged.bus.api.SubscribeEvent;
 import net.neoforged.fml.common.EventBusSubscriber;
 import net.neoforged.neoforge.client.event.AddClientReloadListenersEvent;
-import net.neoforged.neoforge.client.event.RegisterGuiLayersEvent;
+import net.neoforged.neoforge.client.event.RegisterHudLayersEvent;
 import net.neoforged.neoforge.client.event.SubmitCustomGeometryEvent;
 
 @EventBusSubscriber(modid = DamageIndicators.MOD_ID, value = Dist.CLIENT)
@@ -30,12 +30,12 @@ public class NeoForgeClientEvents {
     @EventBusSubscriber(modid = DamageIndicators.MOD_ID, value = Dist.CLIENT)
     public static class ModEventBus {
         @SubscribeEvent
-        public static void registerOverlay(RegisterGuiLayersEvent event) {
+        public static void registerOverlay(RegisterHudLayersEvent event) {
             event.registerAboveAll(
                     Identifier.fromNamespaceAndPath(DamageIndicators.MOD_ID, "damage_indicator"),
-                    (guiGraphics, deltaTracker) -> {
+                    guiGraphics -> {
                         Window window = Minecraft.getInstance().getWindow();
-                        IndicatorOverlay.render(guiGraphics, deltaTracker.getGameTimeDeltaTicks(), window.getGuiScaledWidth(), window.getGuiScaledHeight());
+                        IndicatorOverlay.render(guiGraphics, guiGraphics.deltaTracker().getGameTimeDeltaTicks(), window.getGuiScaledWidth(), window.getGuiScaledHeight());
                     }
             );
         }

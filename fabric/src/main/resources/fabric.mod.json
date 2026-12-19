@@ -27,8 +27,8 @@
   ],
   "depends": {
     "fabricloader": ">=0.19.3",
-    "minecraft": "~${minecraft_version}",
-    "java": ">=17",
+    "minecraft": ">=26.4 <26.5",
+    "java": ">=25",
     "fabric-api": "*"
   },
   "suggests": {

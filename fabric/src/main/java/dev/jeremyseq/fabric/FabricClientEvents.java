@@ -24,11 +24,11 @@ public class FabricClientEvents {
 
         HudElementRegistry.addLast(
                 Identifier.fromNamespaceAndPath(DamageIndicators.MOD_ID, "indicator_overlay"),
-                (graphics, deltaTracker) -> {
+                graphics -> {
                     Minecraft mc = Minecraft.getInstance();
                     IndicatorOverlay.render(
                             graphics,
-                            deltaTracker.getGameTimeDeltaTicks(),
+                            graphics.deltaTracker().getGameTimeDeltaTicks(),
                             mc.getWindow().getGuiScaledWidth(),
                             mc.getWindow().getGuiScaledHeight());
                 });

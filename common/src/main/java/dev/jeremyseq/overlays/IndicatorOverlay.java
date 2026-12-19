@@ -4,7 +4,7 @@ import dev.jeremyseq.DamageIndicators;
 import dev.jeremyseq.config.DamageIndicatorsConfig;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.GuiGraphicsExtractor;
-import net.minecraft.client.renderer.RenderPipelines;
+import net.minecraft.client.gui.GuiPipeline;
 import net.minecraft.resources.Identifier;
 import net.minecraft.world.phys.Vec2;
 import net.minecraft.world.phys.Vec3;
@@ -98,7 +98,7 @@ public class IndicatorOverlay {
                 bloodAlpha = 0f;
             }
 
-            graphics.blit(RenderPipelines.GUI_TEXTURED, BLOOD_OVERLAY, 0, 0, 0f, 0f, width, height, width, height, tint);
+            graphics.blit(GuiPipeline.TEXTURED, BLOOD_OVERLAY, 0, 0, 0f, 0f, width, height, width, height, tint);
         }
 
         // directional indicator
@@ -144,7 +144,7 @@ public class IndicatorOverlay {
                 graphics.pose().translate(indicatorX, indicatorY);
                 graphics.pose().rotate(radians);
 
-                graphics.blit(RenderPipelines.GUI_TEXTURED, texture,
+                graphics.blit(GuiPipeline.TEXTURED, texture,
                         -textureWidth / 2, -textureWidth / 2,
                         0f, 0f, textureWidth, textureWidth, textureWidth, textureWidth, tint);
 

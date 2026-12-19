@@ -16,14 +16,14 @@ iconFile = "assets/jeremyseqsdamageindicators/icon.png"
 [[dependencies.${mod_id}]]
 modId = "neoforge"
 type = "required"
-versionRange = "[21.1,)"
+versionRange = "[26.4,)"
 ordering = "NONE"
 side = "BOTH"
 
 [[dependencies.${mod_id}]]
 modId = "minecraft"
 type = "required"
-versionRange = "[${minecraft_version},)"
+versionRange = "[26.4,26.5)"
 ordering = "NONE"
 side = "BOTH"
 
