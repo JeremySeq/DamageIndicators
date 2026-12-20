@@ -120,6 +120,14 @@ public class ConfigScreen {
                 .setDefaultValue(true)
                 .setSaveConsumer(v -> cfg.onlyShowTargetHealthBar = v)
                 .build());
+        healthBar.addEntry(eb.startBooleanToggle(Component.literal("Show health values"), cfg.showHealthNumbers)
+                .setDefaultValue(true)
+                .setSaveConsumer(v -> cfg.showHealthNumbers = v)
+                .build());
+        healthBar.addEntry(eb.startStrField(Component.literal("Style (rounded/flat/minimal)"), cfg.healthBarStyle)
+                .setDefaultValue("rounded")
+                .setSaveConsumer(v -> cfg.healthBarStyle = v)
+                .build());
 
         ConfigCategory bloodOverlay = builder.getOrCreateCategory(Component.literal("Blood Overlay"));
         addBanner(bloodOverlay);

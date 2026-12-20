@@ -30,8 +30,10 @@ public class DamageIndicatorsConfig {
     public String hitmarkerCritColor = "#FFFF00";
     public String hitmarkerKillColor = "#FF0000";
     public boolean enableDamageText = true;
-    public boolean enableHealthBars = false;
+    public boolean enableHealthBars = true;
     public boolean onlyShowTargetHealthBar = true;
+    public boolean showHealthNumbers = true;
+    public String healthBarStyle = "rounded";
     public boolean enableBloodOverlay = false;
 
     private static long lastModifiedTime = 0;
@@ -95,6 +97,8 @@ public class DamageIndicatorsConfig {
 
             INSTANCE.enableHealthBars = config.getOrElse("health_bar.enable", defaults.enableHealthBars);
             INSTANCE.onlyShowTargetHealthBar = config.getOrElse("health_bar.only_show_target", defaults.onlyShowTargetHealthBar);
+            INSTANCE.showHealthNumbers = config.getOrElse("health_bar.show_health_numbers", defaults.showHealthNumbers);
+            INSTANCE.healthBarStyle = config.getOrElse("health_bar.style", defaults.healthBarStyle);
 
             INSTANCE.enableBloodOverlay = config.getOrElse("blood_overlay.enable", defaults.enableBloodOverlay);
 
@@ -193,6 +197,12 @@ public class DamageIndicatorsConfig {
 
         config.set("health_bar.only_show_target", INSTANCE.onlyShowTargetHealthBar);
         config.setComment("health_bar.only_show_target", " only show health bar for entities the player is directly looking at (if false, shows health bar for all nearby entities)");
+
+        config.set("health_bar.show_health_numbers", INSTANCE.showHealthNumbers);
+        config.setComment("health_bar.show_health_numbers", " show health numbers on the health bar (e.g. 14 / 20)");
+
+        config.set("health_bar.style", INSTANCE.healthBarStyle);
+        config.setComment("health_bar.style", " health bar style: \"rounded\", \"flat\", or \"minimal\"");
 
         // blood overlay
 
