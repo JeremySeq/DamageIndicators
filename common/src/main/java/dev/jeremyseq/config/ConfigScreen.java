@@ -124,7 +124,7 @@ public class ConfigScreen {
                 .setDefaultValue(true)
                 .setSaveConsumer(v -> cfg.showHealthNumbers = v)
                 .build());
-        healthBar.addEntry(eb.startStrField(Component.literal("Style (rounded/flat/minimal)"), cfg.healthBarStyle)
+        healthBar.addEntry(eb.startStrField(Component.literal("Style (rounded/flat/minimal/hearts)"), cfg.healthBarStyle)
                 .setDefaultValue("rounded")
                 .setSaveConsumer(v -> cfg.healthBarStyle = v)
                 .build());
