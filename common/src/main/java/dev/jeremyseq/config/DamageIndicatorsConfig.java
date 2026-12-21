@@ -202,7 +202,7 @@ public class DamageIndicatorsConfig {
         config.setComment("health_bar.show_health_numbers", " show health numbers on the health bar (e.g. 14 / 20)");
 
         config.set("health_bar.style", INSTANCE.healthBarStyle);
-        config.setComment("health_bar.style", " health bar style: \"rounded\", \"flat\", or \"minimal\"");
+        config.setComment("health_bar.style", " health bar style: \"rounded\", \"flat\", \"minimal\", or \"hearts\"");
 
         // blood overlay
 

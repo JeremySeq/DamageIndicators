@@ -14,6 +14,7 @@ import net.minecraft.client.gui.Font;
 import net.minecraft.client.renderer.GameRenderer;
 import net.minecraft.client.renderer.MultiBufferSource;
 import net.minecraft.client.renderer.entity.EntityRenderDispatcher;
+import net.minecraft.resources.ResourceLocation;
 import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.level.ClipContext;
@@ -32,7 +33,8 @@ public class HealthBarRenderer {
     public enum HealthBarStyle {
         ROUNDED,
         FLAT,
-        MINIMAL
+        MINIMAL,
+        HEARTS
     }
 
     private static HealthBarStyle getBarStyle() {
@@ -41,15 +43,35 @@ public class HealthBarRenderer {
         return switch (style.toLowerCase().trim()) {
             case "flat" -> HealthBarStyle.FLAT;
             case "minimal" -> HealthBarStyle.MINIMAL;
+            case "hearts" -> HealthBarStyle.HEARTS;
             default -> HealthBarStyle.ROUNDED;
         };
     }
+
+    private static final ResourceLocation GUI_ICONS_LOCATION = new ResourceLocation("textures/gui/icons.png");
 
     private static final float TRAIL_DECAY_PER_SECOND = 2.5f;
     private static final float FADE_SPEED_PER_SECOND = 8.0f;
     private static final Map<Integer, Float> healthTrails = new HashMap<>();
     private static final Map<Integer, Float> barAlphas = new HashMap<>();
+    private static final Map<Integer, HeartAnimState> heartAnimStates = new HashMap<>();
     private static long lastFrameTime = -1;
+    private static long heartTickTime = 0;
+    private static float heartTickAccum = 0f;
+
+    private static class HeartAnimState {
+        float lastHealth;
+        float displayHealth;
+        long lastHealthTime;
+        long healthBlinkTime;
+
+        HeartAnimState(float health) {
+            this.lastHealth = health;
+            this.displayHealth = health;
+            this.lastHealthTime = heartTickTime;
+            this.healthBlinkTime = heartTickTime;
+        }
+    }
 
     public static void render(PoseStack poseStack, float partialTick) {
         if (!DamageIndicatorsConfig.INSTANCE.enableHealthBars) {
@@ -93,6 +115,13 @@ public class HealthBarRenderer {
         long now = System.currentTimeMillis();
         float deltaSeconds = lastFrameTime < 0 ? 0f : Math.min(0.1f, (now - lastFrameTime) / 1000f);
         lastFrameTime = now;
+        heartTickAccum += deltaSeconds;
+        while (heartTickAccum >= 0.05f) {
+            heartTickTime++;
+            heartTickAccum -= 0.05f;
+        }
+
+        heartAnimStates.keySet().removeIf(id -> !DamageHandler.lastHealthForOtherEntities.containsKey(id));
 
         healthTrails.keySet().removeIf(id -> !DamageHandler.lastHealthForOtherEntities.containsKey(id));
 
@@ -113,6 +142,30 @@ public class HealthBarRenderer {
                 trail = Math.max(health, previousTrail - decay);
             }
             healthTrails.put(entityId, trail);
+
+            // heart-style damage/regen animation state (mirrors vanilla PlayerTabOverlay/Gui logic)
+            HeartAnimState hs = heartAnimStates.get(entityId);
+            if (hs == null) {
+                hs = new HeartAnimState(health);
+                heartAnimStates.put(entityId, hs);
+            } else {
+                if (health < hs.lastHealth) {
+                    hs.lastHealthTime = heartTickTime;
+                    hs.healthBlinkTime = heartTickTime + 20; // damage blink
+                } else if (health > hs.lastHealth) {
+                    hs.lastHealthTime = heartTickTime;
+                    hs.healthBlinkTime = heartTickTime + 10; // regen blink
+                }
+                // catch up displayed health after the delay (same as vanilla)
+                if (heartTickTime - hs.lastHealthTime > 10) {
+                    hs.displayHealth = health;
+                    hs.lastHealth = health;
+                    hs.lastHealthTime = heartTickTime;
+                }
+                if (health != hs.lastHealth) {
+                    hs.lastHealth = health;
+                }
+            }
         }
         return deltaSeconds;
     }
@@ -215,7 +268,15 @@ public class HealthBarRenderer {
         // border, background, damage trail, and health fill
         float innerWidth = barWidth - 2;
         HealthBarStyle barStyle = getBarStyle();
-        if (barStyle == HealthBarStyle.MINIMAL) {
+        if (barStyle == HealthBarStyle.HEARTS) {
+            float heartHeight = 9f;
+            top = -heartHeight / 2f;
+            RenderSystem.setShader(GameRenderer::getPositionTexColorShader);
+            RenderSystem.setShaderTexture(0, GUI_ICONS_LOCATION);
+            HeartAnimState hs = heartAnimStates.get(entityId);
+            drawHearts(poseStack, 0f, top, health, maxHealthValue, alpha, hs);
+            RenderSystem.setShader(GameRenderer::getPositionColorShader);
+        } else if (barStyle == HealthBarStyle.MINIMAL) {
             // slim, no border, flat colors
             drawRoundedRect(poseStack, left, top + 1, barWidth, 3f, 0f, 0f, -0.01f, 0xC0101010, 0xC0101010);
             if (trailRatio > healthRatio) {
@@ -254,8 +315,8 @@ public class HealthBarRenderer {
         // render text
         if (DamageIndicatorsConfig.INSTANCE.showHealthNumbers) {
             float textY = -textHeight / 2f;
-            if (barStyle == HealthBarStyle.MINIMAL) {
-                // for minimal, text above the bar
+            if (barStyle == HealthBarStyle.MINIMAL || barStyle == HealthBarStyle.HEARTS) {
+                // place text above the bar/hearts
                 textY = top - textHeight - 1;
             }
             poseStack.pushPose();
@@ -266,6 +327,81 @@ public class HealthBarRenderer {
         }
 
         poseStack.popPose();
+    }
+
+    private static void drawHearts(PoseStack poseStack, float centerX, float topY, float health, float maxHealth, float alpha, HeartAnimState hs) {
+        int heartCount = Math.max(1, (int) Math.ceil(maxHealth / 2.0f));
+        int heartsPerRow = 10;
+        int rows = (int) Math.ceil(heartCount / (float) heartsPerRow);
+        float heartSize = 9f;
+        float spacing = 8f; // vanilla hearts overlap by 1px
+        float rowSpacing = 9f;
+
+        boolean blinking = hs != null && hs.healthBlinkTime > heartTickTime && (hs.healthBlinkTime - heartTickTime) / 3L % 2L == 1L;
+        float displayHealth = hs != null ? hs.displayHealth : health;
+        int regen = -1;
+        if (hs != null && health > hs.displayHealth) {
+            // regen wave effect (like vanilla): highlights hearts in a sweeping wave
+            regen = (int) (heartTickTime % (heartCount + 5));
+        }
+
+        for (int row = 0; row < rows; row++) {
+            int rowStart = row * heartsPerRow;
+            int rowCount = Math.min(heartsPerRow, heartCount - rowStart);
+            float rowWidth = (rowCount - 1) * spacing + heartSize;
+            float xStart = centerX - rowWidth / 2f;
+            // stack rows upward so topY stays the bottom row's top
+            float y = topY - (rows - 1 - row) * rowSpacing;
+
+            for (int i = 0; i < rowCount; i++) {
+                int heartIndex = rowStart + i;
+                int value = heartIndex * 2;
+                float x = xStart + i * spacing;
+
+                // damage wobble/jiggle (vanilla-ish): hearts jiggle when low health
+                float yOffset = 0f;
+                if (health <= 4f) {
+                    yOffset = ((heartTickTime + heartIndex) % 2 == 0) ? -1f : 0f;
+                }
+                // regen wave bounce
+                if (regen == heartIndex && health > 0) {
+                    yOffset -= 2f;
+                }
+
+                // container (blinking outline like vanilla when damaged/regening)
+                int containerU = blinking ? 25 : 16;
+                blitHeart(poseStack, x, y + yOffset, heartSize, -0.01f, containerU, 0, 1f, 1f, 1f, alpha);
+
+                // current health
+                if (value < (int) Math.ceil(health)) {
+                    boolean half = value + 1 == (int) Math.ceil(health);
+                    int heartU = half ? 61 : 52;
+                    blitHeart(poseStack, x, y + yOffset, heartSize, -0.03f, heartU, 0, 1f, 1f, 1f, alpha);
+                } else if (blinking && value < (int) Math.ceil(displayHealth)) {
+                    // recently lost health shown during damage blink window
+                    boolean half = value + 1 == (int) Math.ceil(displayHealth);
+                    int heartU = half ? 61 : 52;
+                    blitHeart(poseStack, x, y + yOffset, heartSize, -0.02f, heartU, 0, 1f, 1f, 1f, alpha);
+                }
+            }
+        }
+    }
+
+    private static void blitHeart(PoseStack poseStack, float x, float y, float size, float z, int texU, int texV,
+                                  float r, float g, float b, float a) {
+        Matrix4f matrix = poseStack.last().pose();
+        float u0 = texU / 256f;
+        float v0 = texV / 256f;
+        float u1 = (texU + 9) / 256f;
+        float v1 = (texV + 9) / 256f;
+
+        BufferBuilder buffer = Tesselator.getInstance().getBuilder();
+        buffer.begin(VertexFormat.Mode.QUADS, DefaultVertexFormat.POSITION_TEX_COLOR);
+        buffer.vertex(matrix, x, y + size, z).uv(u0, v1).color(r, g, b, a).endVertex();
+        buffer.vertex(matrix, x + size, y + size, z).uv(u1, v1).color(r, g, b, a).endVertex();
+        buffer.vertex(matrix, x + size, y, z).uv(u1, v0).color(r, g, b, a).endVertex();
+        buffer.vertex(matrix, x, y, z).uv(u0, v0).color(r, g, b, a).endVertex();
+        BufferUploader.drawWithShader(buffer.end());
     }
 
     private static void drawRoundedRect(PoseStack poseStack, float x, float y, float width, float height,
