@@ -19,8 +19,21 @@ import java.util.Set;
 
 public class DamageHandler {
 
+    private static final long RECENT_HIT_DURATION_MS = 6000;
+
     private static float lastHealth = -1;
     public static final HashMap<Integer, Float> lastHealthForOtherEntities = new HashMap<>();
+    public static final HashMap<Integer, Long> recentlyDamagedByPlayer = new HashMap<>();
+
+    public static boolean wasRecentlyDamagedByPlayer(int entityId) {
+        Long time = recentlyDamagedByPlayer.get(entityId);
+        if (time == null) return false;
+        if (System.currentTimeMillis() - time > RECENT_HIT_DURATION_MS) {
+            recentlyDamagedByPlayer.remove(entityId);
+            return false;
+        }
+        return true;
+    }
 
     public static void register() {
         ClientTickHandler.register(DamageHandler::onClientTick);
@@ -61,6 +74,7 @@ public class DamageHandler {
                         boolean playerHit = source != null && source.getEntity() != null && source.getEntity().getId() == player.getId();
 
                         if (playerHit) {
+                            recentlyDamagedByPlayer.put(livingEntity.getId(), System.currentTimeMillis());
                             boolean wasKill = !livingEntity.isAlive();
                             boolean wasCrit = CritTracker.lastAttackWasCrit;
                             IndicatorOverlay.triggerHitmarker(wasKill, wasCrit);
@@ -83,5 +97,6 @@ public class DamageHandler {
         }
 
         lastHealthForOtherEntities.keySet().removeIf(id -> !inRangeEntityIds.contains(id));
+        recentlyDamagedByPlayer.keySet().removeIf(id -> !inRangeEntityIds.contains(id));
     }
 }

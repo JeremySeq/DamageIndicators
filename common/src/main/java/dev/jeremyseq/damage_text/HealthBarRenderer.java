@@ -46,7 +46,9 @@ public class HealthBarRenderer {
     }
 
     private static final float TRAIL_DECAY_PER_SECOND = 2.5f;
+    private static final float FADE_SPEED_PER_SECOND = 8.0f;
     private static final Map<Integer, Float> healthTrails = new HashMap<>();
+    private static final Map<Integer, Float> barAlphas = new HashMap<>();
     private static long lastFrameTime = -1;
 
     public static void render(PoseStack poseStack, float partialTick) {
@@ -58,23 +60,36 @@ public class HealthBarRenderer {
             return;
         }
 
-        updateHealthTrails();
+        float deltaSeconds = updateHealthTrails();
 
         MultiBufferSource.BufferSource bufferSource = mc.renderBuffers().bufferSource();
 
         if (DamageIndicatorsConfig.INSTANCE.onlyShowTargetHealthBar) {
+            int targetedId = -1;
             if (mc.hitResult instanceof EntityHitResult entityHitResult) {
-                int id = entityHitResult.getEntity().getId();
-                renderHealthBar(poseStack, id, bufferSource, partialTick);
+                targetedId = entityHitResult.getEntity().getId();
+            }
+            for (int entityId : DamageHandler.lastHealthForOtherEntities.keySet()) {
+                boolean shouldShow = entityId == targetedId || DamageHandler.wasRecentlyDamagedByPlayer(entityId);
+                float alpha = updateBarAlpha(entityId, shouldShow, deltaSeconds);
+                if (alpha > 0.01f) {
+                    renderHealthBar(poseStack, entityId, bufferSource, partialTick, alpha);
+                }
             }
         } else {
             for (int entityId : DamageHandler.lastHealthForOtherEntities.keySet()) {
-                renderHealthBar(poseStack, entityId, bufferSource, partialTick);
+                float alpha = updateBarAlpha(entityId, true, deltaSeconds);
+                if (alpha > 0.01f) {
+                    renderHealthBar(poseStack, entityId, bufferSource, partialTick, alpha);
+                }
             }
         }
+
+        // clean up fade state for entities no longer tracked
+        barAlphas.keySet().removeIf(id -> !DamageHandler.lastHealthForOtherEntities.containsKey(id));
     }
 
-    private static void updateHealthTrails() {
+    private static float updateHealthTrails() {
         long now = System.currentTimeMillis();
         float deltaSeconds = lastFrameTime < 0 ? 0f : Math.min(0.1f, (now - lastFrameTime) / 1000f);
         lastFrameTime = now;
@@ -99,6 +114,23 @@ public class HealthBarRenderer {
             }
             healthTrails.put(entityId, trail);
         }
+        return deltaSeconds;
+    }
+
+    private static float updateBarAlpha(int entityId, boolean shouldShow, float deltaSeconds) {
+        float current = barAlphas.getOrDefault(entityId, 0f);
+        float target = shouldShow ? 1f : 0f;
+        if (current < target) {
+            current = Math.min(target, current + FADE_SPEED_PER_SECOND * deltaSeconds);
+        } else if (current > target) {
+            current = Math.max(target, current - FADE_SPEED_PER_SECOND * deltaSeconds);
+        }
+        if (current <= 0.01f && !shouldShow) {
+            barAlphas.remove(entityId);
+            return 0f;
+        }
+        barAlphas.put(entityId, current);
+        return current;
     }
 
     private static boolean hasLineOfSight(LivingEntity player, Level level, float x, float y, float z, double distance) {
@@ -111,7 +143,7 @@ public class HealthBarRenderer {
         }
     }
 
-    private static void renderHealthBar(PoseStack poseStack, int entityId, MultiBufferSource.BufferSource bufferSource, float partialTick) {
+    private static void renderHealthBar(PoseStack poseStack, int entityId, MultiBufferSource.BufferSource bufferSource, float partialTick, float alpha) {
         assert Minecraft.getInstance().level != null;
         if (Minecraft.getInstance().options.hideGui) return;
         if (!DamageHandler.lastHealthForOtherEntities.containsKey(entityId)) {
@@ -158,7 +190,7 @@ public class HealthBarRenderer {
         String text = damage + " / " + maxHealth;
 
         // handle color
-        int color = new Color(255, 255, 255).getRGB();
+        int color = new Color(1.0f, 1.0f, 1.0f, Math.max(0.04f, alpha)).getRGB();
 
         int textWidth = fontRenderer.width(text);
         int textHeight = fontRenderer.lineHeight;
@@ -178,7 +210,7 @@ public class HealthBarRenderer {
         RenderSystem.depthMask(true);
         RenderSystem.disableCull();
         RenderSystem.setShader(GameRenderer::getPositionColorShader);
-        RenderSystem.setShaderColor(1.0F, 1.0F, 1.0F, 1.0F);
+        RenderSystem.setShaderColor(1.0F, 1.0F, 1.0F, alpha);
 
         // border, background, damage trail, and health fill
         float innerWidth = barWidth - 2;
