@@ -1,6 +1,7 @@
 package dev.jeremyseq.neoforge;
 
 import dev.jeremyseq.DamageIndicators;
+import dev.jeremyseq.config.ConfigScreen;
 import dev.jeremyseq.damage_text.DamageTextRenderer;
 import dev.jeremyseq.damage_text.HealthBarRenderer;
 import dev.jeremyseq.overlays.DirectionalIndicatorImages;
@@ -12,13 +13,24 @@ import net.minecraft.resources.Identifier;
 import net.minecraft.server.packs.resources.ResourceManagerReloadListener;
 import net.neoforged.api.distmarker.Dist;
 import net.neoforged.bus.api.SubscribeEvent;
+import net.neoforged.fml.ModContainer;
+import net.neoforged.fml.ModList;
 import net.neoforged.fml.common.EventBusSubscriber;
 import net.neoforged.neoforge.client.event.AddClientReloadListenersEvent;
 import net.neoforged.neoforge.client.event.RegisterHudLayersEvent;
 import net.neoforged.neoforge.client.event.SubmitCustomGeometryEvent;
+import net.neoforged.neoforge.client.gui.IConfigScreenFactory;
+
+import java.util.function.Supplier;
 
 @EventBusSubscriber(modid = DamageIndicators.MOD_ID, value = Dist.CLIENT)
 public class NeoForgeClientEvents {
+
+    public static void registerConfigScreen(ModContainer modContainer) {
+        if (!ModList.get().isLoaded("cloth_config")) return;
+        Supplier<IConfigScreenFactory> factory = () -> (container, modListScreen) -> ConfigScreen.create(modListScreen);
+        modContainer.registerExtensionPoint(IConfigScreenFactory.class, factory);
+    }
 
     @SubscribeEvent
     public static void onSubmitCustomGeometry(SubmitCustomGeometryEvent event) {
