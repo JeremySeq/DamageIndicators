@@ -43,7 +43,9 @@ public class HealthBarRenderer {
 
     private static final int FULL_BRIGHT = 0xF000F0;
     private static final float TRAIL_DECAY_PER_SECOND = 2.5f;
+    private static final float FADE_SPEED_PER_SECOND = 8.0f;
     private static final Map<Integer, Float> healthTrails = new HashMap<>();
+    private static final Map<Integer, Float> barAlphas = new HashMap<>();
     private static long lastFrameTime = -1;
 
     public static void render(SubmitNodeCollector collector, Camera camera, float partialTick) {
@@ -55,21 +57,34 @@ public class HealthBarRenderer {
             return;
         }
 
-        updateHealthTrails();
+        float deltaSeconds = updateHealthTrails();
 
         if (DamageIndicatorsConfig.INSTANCE.onlyShowTargetHealthBar) {
+            int targetedId = -1;
             if (mc.hitResult instanceof EntityHitResult entityHitResult) {
-                int id = entityHitResult.getEntity().getId();
-                renderHealthBar(collector, id, camera, partialTick);
+                targetedId = entityHitResult.getEntity().getId();
+            }
+            for (int entityId : new ArrayList<>(DamageHandler.lastHealthForOtherEntities.keySet())) {
+                boolean shouldShow = entityId == targetedId || DamageHandler.wasRecentlyDamagedByPlayer(entityId);
+                float alpha = updateBarAlpha(entityId, shouldShow, deltaSeconds);
+                if (alpha > 0.01f) {
+                    renderHealthBar(collector, entityId, camera, partialTick, alpha);
+                }
             }
         } else {
             for (int entityId : new ArrayList<>(DamageHandler.lastHealthForOtherEntities.keySet())) {
-                renderHealthBar(collector, entityId, camera, partialTick);
+                float alpha = updateBarAlpha(entityId, true, deltaSeconds);
+                if (alpha > 0.01f) {
+                    renderHealthBar(collector, entityId, camera, partialTick, alpha);
+                }
             }
         }
+
+        // clean up fade state for entities no longer tracked
+        barAlphas.keySet().removeIf(id -> !DamageHandler.lastHealthForOtherEntities.containsKey(id));
     }
 
-    private static void updateHealthTrails() {
+    private static float updateHealthTrails() {
         long now = System.currentTimeMillis();
         float deltaSeconds = lastFrameTime < 0 ? 0f : Math.min(0.1f, (now - lastFrameTime) / 1000f);
         lastFrameTime = now;
@@ -94,6 +109,23 @@ public class HealthBarRenderer {
             }
             healthTrails.put(entityId, trail);
         }
+        return deltaSeconds;
+    }
+
+    private static float updateBarAlpha(int entityId, boolean shouldShow, float deltaSeconds) {
+        float current = barAlphas.getOrDefault(entityId, 0f);
+        float target = shouldShow ? 1f : 0f;
+        if (current < target) {
+            current = Math.min(target, current + FADE_SPEED_PER_SECOND * deltaSeconds);
+        } else if (current > target) {
+            current = Math.max(target, current - FADE_SPEED_PER_SECOND * deltaSeconds);
+        }
+        if (current <= 0.01f && !shouldShow) {
+            barAlphas.remove(entityId);
+            return 0f;
+        }
+        barAlphas.put(entityId, current);
+        return current;
     }
 
     private static boolean hasLineOfSight(LivingEntity player, Level level, float x, float y, float z, double distance) {
@@ -106,7 +138,7 @@ public class HealthBarRenderer {
         }
     }
 
-    private static void renderHealthBar(SubmitNodeCollector collector, int entityId, Camera camera, float partialTick) {
+    private static void renderHealthBar(SubmitNodeCollector collector, int entityId, Camera camera, float partialTick, float alpha) {
         Minecraft mc = Minecraft.getInstance();
         if (mc.gui.hud.isHidden()) return;
         if (mc.level == null || mc.player == null) {
@@ -155,7 +187,8 @@ public class HealthBarRenderer {
         String text = current + " / " + maxHealth;
 
         // handle color
-        int color = 0xFFFFFFFF;
+        int textAlpha = Math.round(Math.max(0.04f, alpha) * 255f);
+        int color = (textAlpha << 24) | 0xFFFFFF;
 
         float textWidth = font.width(text);
         float textHeight = font.lineHeight;
@@ -174,35 +207,35 @@ public class HealthBarRenderer {
         HealthBarStyle barStyle = getBarStyle();
         if (barStyle == HealthBarStyle.MINIMAL) {
             // slim, no border, flat colors
-            drawRoundedRect(collector, poseStack, left, top + 1, barWidth, 3f, 0f, 0f, -0.01f, 0xC0101010, 0xC0101010);
+            drawRoundedRect(collector, poseStack, left, top + 1, barWidth, 3f, 0f, 0f, -0.01f, alpha, 0xC0101010, 0xC0101010);
             if (trailRatio > healthRatio) {
-                drawRoundedRect(collector, poseStack, left, top + 1, barWidth * trailRatio, 3f, 0f, 0f, -0.02f, 0xFFFFD54F, 0xFFFFD54F);
+                drawRoundedRect(collector, poseStack, left, top + 1, barWidth * trailRatio, 3f, 0f, 0f, -0.02f, alpha, 0xFFFFD54F, 0xFFFFD54F);
             }
             if (healthRatio > 0) {
-                drawRoundedRect(collector, poseStack, left, top + 1, barWidth * healthRatio, 3f, 0f, 0f, -0.03f, 0xFFE53935, 0xFFE53935);
+                drawRoundedRect(collector, poseStack, left, top + 1, barWidth * healthRatio, 3f, 0f, 0f, -0.03f, alpha, 0xFFE53935, 0xFFE53935);
             }
         } else if (barStyle == HealthBarStyle.FLAT) {
             // rectangular, solid border, no corner rounding
-            drawRoundedRect(collector, poseStack, left - 1, top - 1, barWidth + 2, barHeight + 2, 0f, 0f, 0.0f, 0xFF000000, 0xFF000000);
-            drawRoundedRect(collector, poseStack, left, top, barWidth, barHeight, 0f, 0f, -0.01f, 0xFF2A2A2A, 0xFF2A2A2A);
+            drawRoundedRect(collector, poseStack, left - 1, top - 1, barWidth + 2, barHeight + 2, 0f, 0f, 0.0f, alpha, 0xFF000000, 0xFF000000);
+            drawRoundedRect(collector, poseStack, left, top, barWidth, barHeight, 0f, 0f, -0.01f, alpha, 0xFF2A2A2A, 0xFF2A2A2A);
             if (trailRatio > healthRatio) {
-                drawRoundedRect(collector, poseStack, left + 1, top + 1, innerWidth * trailRatio, barHeight - 2, 0f, 0f, -0.02f, 0xFFFFD54F, 0xFFFFD54F);
+                drawRoundedRect(collector, poseStack, left + 1, top + 1, innerWidth * trailRatio, barHeight - 2, 0f, 0f, -0.02f, alpha, 0xFFFFD54F, 0xFFFFD54F);
             }
             if (healthRatio > 0) {
                 float fillWidth = innerWidth * healthRatio;
-                drawRoundedRect(collector, poseStack, left + 1, top + 1, fillWidth, barHeight - 2, 0f, 0f, -0.03f, 0xFFE53935, 0xFFE53935);
+                drawRoundedRect(collector, poseStack, left + 1, top + 1, fillWidth, barHeight - 2, 0f, 0f, -0.03f, alpha, 0xFFE53935, 0xFFE53935);
             }
         } else {
             // rounded corners with gradient shading
-            drawRoundedRect(collector, poseStack, left - 1, top - 1, barWidth + 2, barHeight + 2, 4f, 4f, 0.0f, 0xFF000000, 0xFF000000);
-            drawRoundedRect(collector, poseStack, left, top, barWidth, barHeight, 3f, 3f, -0.01f, 0xF0252525, 0xF00B0B0B);
+            drawRoundedRect(collector, poseStack, left - 1, top - 1, barWidth + 2, barHeight + 2, 4f, 4f, 0.0f, alpha, 0xFF000000, 0xFF000000);
+            drawRoundedRect(collector, poseStack, left, top, barWidth, barHeight, 3f, 3f, -0.01f, alpha, 0xF0252525, 0xF00B0B0B);
             if (trailRatio > healthRatio) {
-                drawRoundedRect(collector, poseStack, left + 1, top + 1, innerWidth * trailRatio, barHeight - 2, 2f, 2f, -0.02f, 0xFFFFE082, 0xFFF9A825);
+                drawRoundedRect(collector, poseStack, left + 1, top + 1, innerWidth * trailRatio, barHeight - 2, 2f, 2f, -0.02f, alpha, 0xFFFFE082, 0xFFF9A825);
             }
             if (healthRatio > 0) {
                 float fillWidth = innerWidth * healthRatio;
                 float rightRadius = trailRatio > healthRatio ? 0f : 2f;
-                drawRoundedRect(collector, poseStack, left + 1, top + 1, fillWidth, barHeight - 2, 2f, rightRadius, -0.03f, 0xFFFF5555, 0xFFB71C1C);
+                drawRoundedRect(collector, poseStack, left + 1, top + 1, fillWidth, barHeight - 2, 2f, rightRadius, -0.03f, alpha, 0xFFFF5555, 0xFFB71C1C);
             }
         }
 
@@ -233,7 +266,7 @@ public class HealthBarRenderer {
 
     private static void drawRoundedRect(SubmitNodeCollector collector, PoseStack poseStack,
                                         float x, float y, float width, float height,
-                                        float leftRadius, float rightRadius, float z,
+                                        float leftRadius, float rightRadius, float z, float alpha,
                                         int topColor, int bottomColor) {
         if (width <= 0 || height <= 0) {
             return;
@@ -251,56 +284,56 @@ public class HealthBarRenderer {
 
         collector.submitCustomGeometry(poseStack, RenderTypes.debugTriangleFan(), (pose, buffer) -> {
             // center of the fan
-            addVertex(buffer, pose, x + width / 2f, y + height / 2f, z, y, height, topColor, bottomColor);
+            addVertex(buffer, pose, x + width / 2f, y + height / 2f, z, y, height, alpha, topColor, bottomColor);
 
             // top-left corner
             if (finalLr > 0) {
-                addCorner(buffer, pose, x + finalLr, y + finalLr, finalLr, Math.PI, Math.PI * 1.5, z, y, height, topColor, bottomColor);
+                addCorner(buffer, pose, x + finalLr, y + finalLr, finalLr, Math.PI, Math.PI * 1.5, z, y, height, alpha, topColor, bottomColor);
             } else {
-                addVertex(buffer, pose, x, y, z, y, height, topColor, bottomColor);
+                addVertex(buffer, pose, x, y, z, y, height, alpha, topColor, bottomColor);
             }
             // top-right corner
             if (finalRr > 0) {
-                addCorner(buffer, pose, x + width - finalRr, y + finalRr, finalRr, Math.PI * 1.5, Math.PI * 2, z, y, height, topColor, bottomColor);
+                addCorner(buffer, pose, x + width - finalRr, y + finalRr, finalRr, Math.PI * 1.5, Math.PI * 2, z, y, height, alpha, topColor, bottomColor);
             } else {
-                addVertex(buffer, pose, x + width, y, z, y, height, topColor, bottomColor);
+                addVertex(buffer, pose, x + width, y, z, y, height, alpha, topColor, bottomColor);
             }
             // bottom-right corner
             if (finalRr > 0) {
-                addCorner(buffer, pose, x + width - finalRr, y + height - finalRr, finalRr, 0, Math.PI * 0.5, z, y, height, topColor, bottomColor);
+                addCorner(buffer, pose, x + width - finalRr, y + height - finalRr, finalRr, 0, Math.PI * 0.5, z, y, height, alpha, topColor, bottomColor);
             } else {
-                addVertex(buffer, pose, x + width, y + height, z, y, height, topColor, bottomColor);
+                addVertex(buffer, pose, x + width, y + height, z, y, height, alpha, topColor, bottomColor);
             }
             // bottom-left corner
             if (finalLr > 0) {
-                addCorner(buffer, pose, x + finalLr, y + height - finalLr, finalLr, Math.PI * 0.5, Math.PI, z, y, height, topColor, bottomColor);
+                addCorner(buffer, pose, x + finalLr, y + height - finalLr, finalLr, Math.PI * 0.5, Math.PI, z, y, height, alpha, topColor, bottomColor);
             } else {
-                addVertex(buffer, pose, x, y + height, z, y, height, topColor, bottomColor);
+                addVertex(buffer, pose, x, y + height, z, y, height, alpha, topColor, bottomColor);
             }
             // close the fan
             if (finalLr > 0) {
-                addVertex(buffer, pose, x, y + finalLr, z, y, height, topColor, bottomColor);
+                addVertex(buffer, pose, x, y + finalLr, z, y, height, alpha, topColor, bottomColor);
             } else {
-                addVertex(buffer, pose, x, y, z, y, height, topColor, bottomColor);
+                addVertex(buffer, pose, x, y, z, y, height, alpha, topColor, bottomColor);
             }
         });
     }
 
     private static void addCorner(VertexConsumer buffer, PoseStack.Pose pose, float cx, float cy, float radius,
                                   double startAngle, double endAngle, float z, float top, float totalHeight,
-                                  int topColor, int bottomColor) {
+                                  float alpha, int topColor, int bottomColor) {
         int segments = 6;
         for (int i = 0; i <= segments; i++) {
             double a = startAngle + (endAngle - startAngle) * i / segments;
             addVertex(buffer, pose, cx + (float) Math.cos(a) * radius, cy + (float) Math.sin(a) * radius, z,
-                    top, totalHeight, topColor, bottomColor);
+                    top, totalHeight, alpha, topColor, bottomColor);
         }
     }
 
     private static void addVertex(VertexConsumer buffer, PoseStack.Pose pose, float x, float y, float z,
-                                  float top, float totalHeight, int topColor, int bottomColor) {
+                                  float top, float totalHeight, float alpha, int topColor, int bottomColor) {
         float t = totalHeight > 0 ? Math.max(0f, Math.min(1f, (y - top) / totalHeight)) : 0f;
-        float a = lerp(((topColor >> 24) & 255) / 255.0F, ((bottomColor >> 24) & 255) / 255.0F, t);
+        float a = lerp(((topColor >> 24) & 255) / 255.0F, ((bottomColor >> 24) & 255) / 255.0F, t) * alpha;
         float r = lerp(((topColor >> 16) & 255) / 255.0F, ((bottomColor >> 16) & 255) / 255.0F, t);
         float g = lerp(((topColor >> 8) & 255) / 255.0F, ((bottomColor >> 8) & 255) / 255.0F, t);
         float b = lerp((topColor & 255) / 255.0F, (bottomColor & 255) / 255.0F, t);
