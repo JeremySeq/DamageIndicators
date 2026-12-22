@@ -23,7 +23,7 @@ public class HealthBarRenderer {
 
     private static final int FULL_BRIGHT = 0xF000F0;
 
-    public static void render(SubmitNodeCollector collector, Camera camera) {
+    public static void render(SubmitNodeCollector collector, Camera camera, float partialTick) {
         if (!DamageIndicatorsConfig.INSTANCE.enableHealthBars) {
             return;
         }
@@ -35,11 +35,11 @@ public class HealthBarRenderer {
         if (DamageIndicatorsConfig.INSTANCE.onlyShowTargetHealthBar) {
             if (mc.hitResult instanceof EntityHitResult entityHitResult) {
                 int id = entityHitResult.getEntity().getId();
-                renderHealthBar(collector, id, camera);
+                renderHealthBar(collector, id, camera, partialTick);
             }
         } else {
             for (int entityId : new ArrayList<>(DamageHandler.lastHealthForOtherEntities.keySet())) {
-                renderHealthBar(collector, entityId, camera);
+                renderHealthBar(collector, entityId, camera, partialTick);
             }
         }
     }
@@ -54,7 +54,7 @@ public class HealthBarRenderer {
         }
     }
 
-    private static void renderHealthBar(SubmitNodeCollector collector, int entityId, Camera camera) {
+    private static void renderHealthBar(SubmitNodeCollector collector, int entityId, Camera camera, float partialTick) {
         Minecraft mc = Minecraft.getInstance();
         if (mc.gui.hud.isHidden()) return;
         if (mc.level == null || mc.player == null) {
@@ -68,9 +68,12 @@ public class HealthBarRenderer {
             return;
         }
 
-        float y = (float) (entity.getY() + entity.getBbHeight() + .4f);
+        Vec3 entityPos = entity.getPosition(partialTick);
+        float y = (float) (entityPos.y+entity.getBbHeight()+.4f);
 
-        if (!hasLineOfSight(mc.player, mc.player.level(), (float) entity.getX(), y, (float) entity.getZ(), 20d)) {
+        assert mc.player != null;
+        if (!hasLineOfSight(mc.player, mc.player.level(), (float) entityPos.x,
+                y, (float) entityPos.z, 20d)) {
             return;
         }
 
@@ -81,9 +84,9 @@ public class HealthBarRenderer {
 
         // translate to just above the entity
         poseStack.translate(
-                (float) (entity.getX() - camPos.x),
+                (float) (entityPos.x - camPos.x),
                 (float) (y - camPos.y),
-                (float) (entity.getZ() - camPos.z));
+                (float) (entityPos.z - camPos.z));
 
         if (isNametagShowing(Minecraft.getInstance(), entity))  {
             poseStack.translate(0, .3, 0);

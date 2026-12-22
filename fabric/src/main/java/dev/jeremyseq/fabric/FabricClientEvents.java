@@ -19,7 +19,7 @@ public class FabricClientEvents {
         LevelRenderEvents.COLLECT_SUBMITS.register(context -> {
             Camera camera = Minecraft.getInstance().gameRenderer.mainCamera();
             DamageTextRenderer.render(context.submitNodeCollector(), camera);
-            HealthBarRenderer.render(context.submitNodeCollector(), camera);
+            HealthBarRenderer.render(context.submitNodeCollector(), camera, context.levelState().worldPartialTicks);
         });
 
         HudElementRegistry.addLast(

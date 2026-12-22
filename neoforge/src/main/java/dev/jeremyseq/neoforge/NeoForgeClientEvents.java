@@ -36,7 +36,7 @@ public class NeoForgeClientEvents {
     public static void onSubmitCustomGeometry(SubmitCustomGeometryEvent event) {
         Camera camera = Minecraft.getInstance().gameRenderer.mainCamera();
         DamageTextRenderer.render(event.getSubmitNodeCollector(), camera);
-        HealthBarRenderer.render(event.getSubmitNodeCollector(), camera);
+        HealthBarRenderer.render(event.getSubmitNodeCollector(), camera, event.getLevelRenderState().worldPartialTicks);
     }
 
     @EventBusSubscriber(modid = DamageIndicators.MOD_ID, value = Dist.CLIENT)
