@@ -1,6 +1,7 @@
 package dev.jeremyseq.neoforge;
 
 import dev.jeremyseq.DamageIndicators;
+import dev.jeremyseq.config.ConfigScreen;
 import dev.jeremyseq.damage_text.DamageTextRenderer;
 import dev.jeremyseq.damage_text.HealthBarRenderer;
 import dev.jeremyseq.overlays.DirectionalIndicatorImages;
@@ -13,14 +14,26 @@ import net.minecraft.server.packs.resources.SimplePreparableReloadListener;
 import net.minecraft.util.profiling.ProfilerFiller;
 import net.neoforged.api.distmarker.Dist;
 import net.neoforged.bus.api.SubscribeEvent;
+import net.neoforged.fml.ModContainer;
+import net.neoforged.fml.ModList;
 import net.neoforged.fml.common.EventBusSubscriber;
 import net.neoforged.neoforge.client.event.RegisterClientReloadListenersEvent;
 import net.neoforged.neoforge.client.event.RegisterGuiLayersEvent;
 import net.neoforged.neoforge.client.event.RenderLevelStageEvent;
+import net.neoforged.neoforge.client.gui.IConfigScreenFactory;
 import org.jetbrains.annotations.NotNull;
 
 @EventBusSubscriber(modid = DamageIndicators.MOD_ID, value = Dist.CLIENT)
 public class ForgeClientEvents {
+
+    public static void registerConfigScreen(ModContainer container) {
+        if (ModList.get().isLoaded("cloth_config")) {
+            container.registerExtensionPoint(
+                    IConfigScreenFactory.class,
+                    (minecraft, parent) -> ConfigScreen.create(parent)
+            );
+        }
+    }
 
     @SubscribeEvent
     public static void onRenderWorldStage(RenderLevelStageEvent event) {
