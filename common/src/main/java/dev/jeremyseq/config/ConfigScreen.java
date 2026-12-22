@@ -1,5 +1,6 @@
 package dev.jeremyseq.config;
 
+import dev.jeremyseq.damage_text.HealthBarRenderer;
 import me.shedaniel.clothconfig2.api.ConfigBuilder;
 import me.shedaniel.clothconfig2.api.ConfigCategory;
 import me.shedaniel.clothconfig2.api.ConfigEntryBuilder;
@@ -124,9 +125,21 @@ public class ConfigScreen {
                 .setDefaultValue(true)
                 .setSaveConsumer(v -> cfg.showHealthNumbers = v)
                 .build());
-        healthBar.addEntry(eb.startStrField(Component.literal("Style (rounded/flat/minimal/hearts)"), cfg.healthBarStyle)
-                .setDefaultValue("rounded")
-                .setSaveConsumer(v -> cfg.healthBarStyle = v)
+        HealthBarRenderer.HealthBarStyle currentStyle;
+        try {
+            currentStyle = HealthBarRenderer.HealthBarStyle.valueOf(String.valueOf(cfg.healthBarStyle).toUpperCase().trim());
+        } catch (Exception e) {
+            currentStyle = HealthBarRenderer.HealthBarStyle.ROUNDED;
+        }
+        healthBar.addEntry(eb.startEnumSelector(Component.literal("Style"), HealthBarRenderer.HealthBarStyle.class, currentStyle)
+                .setDefaultValue(HealthBarRenderer.HealthBarStyle.ROUNDED)
+                .setEnumNameProvider(v -> Component.literal(switch ((HealthBarRenderer.HealthBarStyle) v) {
+                    case ROUNDED -> "Rounded";
+                    case FLAT -> "Flat";
+                    case MINIMAL -> "Minimal";
+                    case HEARTS -> "Hearts";
+                }))
+                .setSaveConsumer(v -> cfg.healthBarStyle = v.name().toLowerCase())
                 .build());
 
         ConfigCategory bloodOverlay = builder.getOrCreateCategory(Component.literal("Blood Overlay"));
