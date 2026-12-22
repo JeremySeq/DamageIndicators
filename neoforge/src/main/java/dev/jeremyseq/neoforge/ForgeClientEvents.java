@@ -40,7 +40,7 @@ public class ForgeClientEvents {
         if (event.getStage() == RenderLevelStageEvent.Stage.AFTER_TRANSLUCENT_BLOCKS) {
             Minecraft mc = Minecraft.getInstance();
             DamageTextRenderer.render(mc.renderBuffers().bufferSource(), event.getCamera());
-            HealthBarRenderer.render(event.getPoseStack(), event.getCamera());
+            HealthBarRenderer.render(event.getPoseStack(), event.getCamera(), event.getPartialTick().getGameTimeDeltaPartialTick(false));
         }
     }
 
